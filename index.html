@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Mini QR Generator (brandable)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width:800px; margin:24px auto; }
+    label { display:block; margin-top:8px; }
+    img { max-width:100%; height:auto; margin-top:12px; border:1px solid #ddd; }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  </style>
+</head>
+<body>
+  <h2>Mini Brandable QR Generator</h2>
+  <div>
+    <label>URL<input id="url" type="text" placeholder="https://your.link" style="width:100%" value="https://officeaim.com"></label>
+    <div class="controls">
+      <label>Size<input id="size" type="number" value="400" min="100"></label>
+      <label>Dark color<input id="dark" type="color" value="#000000"></label>
+      <label>Light color<input id="light" type="color" value="#ffffff"></label>
+      <label>Logo URL<input id="logo" type="text" placeholder="https://.../logo.png" style="width:220px"></label>
+      <button id="generate">Generate</button>
+      <button id="download">Download PNG</button>
+    </div>
+    <img id="qrimage" alt="QR preview">
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <script>
+    const urlEl = document.getElementById('url');
+    const sizeEl = document.getElementById('size');
+    const darkEl = document.getElementById('dark');
+    const lightEl = document.getElementById('light');
+    const logoEl = document.getElementById('logo');
+    const generateBtn = document.getElementById('generate');
+    const downloadBtn = document.getElementById('download');
+    const outImg = document.getElementById('qrimage');
+
+    async function generate() {
+      const url = urlEl.value.trim();
+      if (!url) { alert('Enter a URL'); return; }
+      const size = Number(sizeEl.value) || 400;
+      const opts = {
+        width: size,
+        margin: 1,
+        color: { dark: darkEl.value, light: lightEl.value }
+      };
+      try {
+        const dataUrl = await QRCode.toDataURL(url, opts);
+
+        // If no logo, just show result
+        if (!logoEl.value) { outImg.src = dataUrl; return; }
+
+        // Draw onto canvas and overlay logo
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const logo = new Image();
+          logo.crossOrigin = 'anonymous';
+          logo.onload = () => {
+            const logoSize = img.width * 0.2; // 20% of QR width
+            const x = (img.width - logoSize) / 2;
+            const y = (img.height - logoSize) / 2;
+            ctx.fillStyle = '#fff';
+            const pad = logoSize * 0.12;
+            ctx.fillRect(x - pad, y - pad, logoSize + pad*2, logoSize + pad*2);
+            ctx.drawImage(logo, x, y, logoSize, logoSize);
+            outImg.src = canvas.toDataURL('image/png');
+          };
+          logo.onerror = () => { outImg.src = dataUrl; };
+          logo.src = logoEl.value;
+        };
+        img.src = dataUrl;
+      } catch (e) { console.error(e); alert('Error creating QR'); }
+    }
+
+    generateBtn.addEventListener('click', generate);
+    downloadBtn.addEventListener('click', () => {
+      if (!outImg.src) return alert('Generate QR first');
+      const a = document.createElement('a');
+      a.href = outImg.src;
+      a.download = 'qr.png';
+      a.click();
+    });
+  </script>
+</body>
+</html>
